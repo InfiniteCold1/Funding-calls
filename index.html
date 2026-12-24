@@ -241,11 +241,33 @@ function isDuplicate(a, b) {
   return false;
 }
 
+function isTrueRolling(raw) {
+  const s = String(raw || "").trim().toLowerCase();
+  const exact = new Set([
+    "rolling","rolling call","rolling basis",
+    "open throughout the year","throughout the year","throughout",
+    "always open","year round","year-round","available anytime",
+    "no deadline","open / rolling","-","–","—"
+  ]);
+  if (exact.has(s)) return true;
+
+  if (s.length <= 35 && /\b(rolling|throughout\s+the\s+year|always\s+open|year[- ]round|no\s+deadline)\b/.test(s)) {
+    return true;
+  }
+  return false;
+}
+
 function formatDisplay(iso) {
   const dt = new Date(iso + "T00:00:00Z");
   return dt.toLocaleDateString("en-GB", {
     day: "2-digit", month: "short", year: "numeric", timeZone: "UTC"
   });
+}
+
+function deadlineRank(dl) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dl)) return 2;
+  if (String(dl || "").toLowerCase() !== "rolling") return 1;
+  return 0;
 }
 
 function render(rows) {
@@ -264,11 +286,11 @@ function render(rows) {
 
     let item;
 
-    if (/^rolling$/i.test(rawDl) || /rolling|throughout|ongoing|always open/i.test(rawDl)) {
+    if (isTrueRolling(rawDl)) {
       item = {
         title: scheme,
         agency,
-        deadline: "9999-12-31",
+        deadline: "Rolling",
         display: "Rolling",
         status: "rolling",
         url,
@@ -293,10 +315,11 @@ function render(rows) {
           sortGroup: 0
         };
       } else {
+        // Conditional / custom deadline (e.g. "6 months prior to completion of ongoing Phase-1 Project")
         item = {
           title: scheme,
           agency,
-          deadline: "9999-12-30",
+          deadline: rawDl || "Not specified",
           display: rawDl || "Not specified",
           status: "unknown",
           url,
@@ -305,7 +328,6 @@ function render(rows) {
       }
     }
 
-    // Client-side deduplication against already collected items
     let dupIdx = -1;
     for (let i = 0; i < calls.length; i++) {
       if (isDuplicate(calls[i], item)) {
@@ -321,10 +343,17 @@ function render(rows) {
       if (old.agency === "—" && item.agency !== "—") old.agency = item.agency;
       if (!old.url && item.url) old.url = item.url;
 
-      const oldIso = /^\d{4}-\d{2}-\d{2}$/.test(old.deadline);
-      const newIso = /^\d{4}-\d{2}-\d{2}$/.test(item.deadline);
-      if (!oldIso && newIso) old.deadline = item.deadline;
-      if (oldIso && newIso && item.deadline < old.deadline) old.deadline = item.deadline;
+      const ro = deadlineRank(old.deadline);
+      const rn = deadlineRank(item.deadline);
+      if (rn > ro) {
+        old.deadline = item.deadline;
+        old.display = item.display;
+        old.status = item.status;
+      } else if (ro === rn && ro === 2 && item.deadline < old.deadline) {
+        old.deadline = item.deadline;
+        old.display = item.display;
+        old.status = item.status;
+      }
 
       if (item.title.length >= 12 && item.title.length < old.title.length) {
         old.title = item.title;
@@ -332,7 +361,7 @@ function render(rows) {
     }
   }
 
-  // Recalculate status/display after merges
+  // Recompute display/status for merged ISO dates
   for (const c of calls) {
     if (/^\d{4}-\d{2}-\d{2}$/.test(c.deadline)) {
       c.display = formatDisplay(c.deadline);
@@ -340,6 +369,14 @@ function render(rows) {
       const delta = Math.round((dlUtc - todayUtc) / 86400000);
       c.status = delta <= 7 ? "closing_soon" : "open";
       c.sortGroup = 0;
+    } else if (c.deadline.toLowerCase() === "rolling") {
+      c.display = "Rolling";
+      c.status = "rolling";
+      c.sortGroup = 2;
+    } else {
+      c.display = c.deadline || "Not specified";
+      c.status = "unknown";
+      c.sortGroup = 1;
     }
   }
 

@@ -2,7 +2,7 @@ name: Update merged funding calls
 
 on:
   schedule:
-    - cron: "30 0 */3 * *"
+    - cron: "30 0 * * *"   # Runs every day at 06:00 IST (00:30 UTC)
   workflow_dispatch:
   push:
     paths:

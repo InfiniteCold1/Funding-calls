@@ -13,7 +13,6 @@ UA = {
     "Cache-Control": "no-cache",
 }
 
-# Guaranteed entries so key calls never disappear if a source is temporarily stale
 MANUAL_CALLS = [
     {
         "Scheme": "Indo-German Joint Call on Bioeconomy 2028",
@@ -23,11 +22,6 @@ MANUAL_CALLS = [
     },
 ]
 
-ROLLING_RE = re.compile(
-    r"(rolling|throughout|year[- ]round|always\s+open|open\s*/\s*rolling|"
-    r"available\s+anytime|not\s+specified|ongoing|continuous|phase[- ]?1)",
-    re.I,
-)
 EXPIRED_RE = re.compile(r"(link\s*expired|\bexpired\b|\bclosed\b|\binactive\b)", re.I)
 
 STOP_WORDS = {
@@ -36,7 +30,6 @@ STOP_WORDS = {
     "with", "from", "at", "2024", "2025", "2026", "2027", "2028", "2029",
 }
 
-# Generic agency acronyms should NOT be used alone as duplicate proof
 AGENCY_ACRONYMS = {
     "DST", "DBT", "ICMR", "ICSSR", "ANRF", "BIRAC", "DRDO", "CSIR",
     "EMBO", "IGSTC", "NBHM", "BRNS", "MSPI", "MOSPI", "MEITY", "MNRE",
@@ -91,25 +84,47 @@ def clean_title(raw):
     return clean(t)
 
 
+def is_true_rolling(s):
+    """
+    Only return True for genuine rolling/open-ended deadlines,
+    not sentences that merely contain the word 'ongoing' or 'phase-1'.
+    """
+    low = clean(s).lower()
+    if low in {
+        "rolling", "rolling call", "rolling basis",
+        "open throughout the year", "throughout the year", "throughout",
+        "always open", "year round", "year-round", "available anytime",
+        "no deadline", "open / rolling", "-", "–", "—"
+    }:
+        return True
+
+    # Short deadline cell like "Rolling (Open)"
+    if len(low) <= 35 and re.search(
+        r"\b(rolling|throughout\s+the\s+year|always\s+open|year[- ]round|no\s+deadline)\b",
+        low
+    ):
+        return True
+
+    return False
+
+
 def parse_deadline(raw):
     """
     Returns:
-      ("rolling", None)
-      ("date", "YYYY-MM-DD")
-      ("text", original_deadline_text)
-      (None, None)
+      ("rolling", None)          for true rolling calls
+      ("date", "YYYY-MM-DD")     for valid dates
+      ("text", original_text)    for conditional / not-specified deadlines
+      (None, None)               for empty or expired markers
     """
     s = clean(raw)
     if not s:
         return None, None
 
-    low = s.lower()
-    if low in {"–", "-", "—", "n/a", "na"}:
-        return "rolling", None
-    if ROLLING_RE.search(s):
-        return "rolling", None
     if EXPIRED_RE.search(s):
         return None, None
+
+    if is_true_rolling(s):
+        return "rolling", None
 
     s2 = re.sub(
         r"^(deadline|last\s*date|closing\s*date|due\s*date|closing|apply\s*by)\s*[:\-]?\s*",
@@ -157,6 +172,7 @@ def parse_deadline(raw):
         except Exception:
             pass
 
+    # Keep conditional / custom deadline text intact
     return "text", s
 
 
@@ -218,34 +234,23 @@ def is_duplicate(a, b):
     if t1 and t2:
         if t1 == t2:
             return True
-
-        # Containment (e.g. "Scientific Exchange Grants" inside longer title)
         if len(t1) >= 12 and len(t2) >= 12 and (t1 in t2 or t2 in t1):
             return True
-
-        # High fuzzy similarity
-        ratio = difflib.SequenceMatcher(None, t1, t2).ratio()
-        if ratio >= 0.82:
+        if difflib.SequenceMatcher(None, t1, t2).ratio() >= 0.82:
             return True
 
-    # Shared specific scheme acronym (e.g. CSRI-PDF, SING, ACE, IRTG, PCP)
     a1, a2 = scheme_acronyms(a["Scheme"]), scheme_acronyms(b["Scheme"])
     if a1 & a2:
         return True
 
-    # Same deep link
     l1, l2 = a.get("Link", "").lower().strip(), b.get("Link", "").lower().strip()
     if l1 and l2 and len(l1) > 30 and l1 == l2:
         return True
 
-    # Same agency + strong token overlap
     if norm(a["Agency"]) == norm(b["Agency"]) and t1 and t2:
-        s1 = set(t1.split())
-        s2 = set(t2.split())
-        if s1 and s2:
-            overlap = len(s1 & s2) / min(len(s1), len(s2))
-            if overlap >= 0.72:
-                return True
+        s1, s2 = set(t1.split()), set(t2.split())
+        if s1 and s2 and len(s1 & s2) / min(len(s1), len(s2)) >= 0.72:
+            return True
 
     return False
 
@@ -272,6 +277,14 @@ def normalize_agency_code(agency, scheme="", link=""):
     return clean(agency) or "—"
 
 
+def deadline_rank(dl):
+    if re.match(r"^\d{4}-\d{2}-\d{2}$", dl):
+        return 2  # actual date is most specific
+    if dl.lower() != "rolling":
+        return 1  # conditional / custom text
+    return 0      # plain Rolling
+
+
 def dedupe(records):
     result = []
     for r in records:
@@ -286,27 +299,24 @@ def dedupe(records):
         else:
             old = result[match_idx]
 
-            # Prefer stronger agency code
             if old["Agency"] in ("—", "") and r["Agency"] not in ("—", ""):
                 old["Agency"] = r["Agency"]
-            elif len(r["Agency"]) < len(old["Agency"]) and r["Agency"] != "—":
+            elif r["Agency"] != "—" and len(r["Agency"]) < len(old["Agency"]):
                 old["Agency"] = r["Agency"]
 
-            # Prefer specific link over empty/generic
             if not old["Link"] and r["Link"]:
                 old["Link"] = r["Link"]
             elif r["Link"] and len(r["Link"]) > len(old["Link"]) and "http" in r["Link"]:
                 old["Link"] = r["Link"]
 
-            # Prefer active ISO date over Rolling/text
-            old_is_iso = bool(re.match(r"^\d{4}-\d{2}-\d{2}$", old["Deadline"]))
-            new_is_iso = bool(re.match(r"^\d{4}-\d{2}-\d{2}$", r["Deadline"]))
-            if not old_is_iso and new_is_iso:
+            # Prefer exact date > conditional text > plain Rolling
+            ro = deadline_rank(old["Deadline"])
+            rn = deadline_rank(r["Deadline"])
+            if rn > ro:
                 old["Deadline"] = r["Deadline"]
-            elif old_is_iso and new_is_iso and r["Deadline"] < old["Deadline"]:
+            elif ro == rn == 2 and r["Deadline"] < old["Deadline"]:
                 old["Deadline"] = r["Deadline"]
 
-            # Prefer cleaner shorter title if still descriptive
             if 12 <= len(r["Scheme"]) < len(old["Scheme"]):
                 old["Scheme"] = r["Scheme"]
 
@@ -314,9 +324,9 @@ def dedupe(records):
         dl = x["Deadline"]
         if re.match(r"^\d{4}-\d{2}-\d{2}$", dl):
             return (0, dl, x["Scheme"].lower())
-        if dl.lower() == "rolling":
-            return (2, "", x["Scheme"].lower())
-        return (1, dl.lower(), x["Scheme"].lower())
+        if dl.lower() != "rolling":
+            return (1, dl.lower(), x["Scheme"].lower())
+        return (2, "", x["Scheme"].lower())
 
     result.sort(key=sort_key)
     return result
@@ -338,7 +348,6 @@ def main():
         except Exception as e:
             print(f"{name} failed: {e}")
 
-    # Guarantee manual entries
     for manual in MANUAL_CALLS:
         rows.append(manual)
 
@@ -346,11 +355,9 @@ def main():
         print("No data fetched; keeping existing calls.json unchanged")
         return
 
-    # Normalize agency codes before dedupe
     for r in rows:
         r["Agency"] = normalize_agency_code(r["Agency"], r["Scheme"], r["Link"])
 
-    # Run dedupe twice to ensure transitive merges are clean
     merged = dedupe(rows)
     merged = dedupe(merged)
 

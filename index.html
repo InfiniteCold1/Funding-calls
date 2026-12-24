@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Merged Funding Calls</title>
+  <title>Active Call for Proposals</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
     * { box-sizing: border-box; }
@@ -51,6 +51,7 @@
     .open { background: #166534; color: #bbf7d0; }
     .closing_soon { background: #92400e; color: #fde68a; }
     .rolling { background: #1e40af; color: #bfdbfe; }
+    .unknown { background: #334155; color: #94a3b8; }
     a.apply {
       color: #7dd3fc;
       text-decoration: none;
@@ -147,7 +148,7 @@
   </style>
 </head>
 <body>
-  <h1>Merged Funding Calls</h1>
+  <h1>Active Call for Proposals</h1>
   <div class="wrap">
     <table>
       <thead>
@@ -202,6 +203,7 @@ function render(rows) {
     if (seen.has(key)) continue;
     seen.add(key);
 
+    // Rolling
     if (/^rolling$/i.test(rawDl) || /rolling|throughout|ongoing|always open/i.test(rawDl)) {
       calls.push({
         title: scheme,
@@ -210,35 +212,48 @@ function render(rows) {
         display: "Rolling",
         status: "rolling",
         url,
-        sortRolling: 1
+        sortGroup: 2
       });
       continue;
     }
 
+    // ISO date
     const m = rawDl.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (!m) continue;
-    const iso = `${m[1]}-${m[2]}-${m[3]}`;
+    if (m) {
+      const iso = `${m[1]}-${m[2]}-${m[3]}`;
+      if (iso < todayIso) continue; // hide expired
 
-    // Hide any call whose deadline has passed
-    if (iso < todayIso) continue;
+      const dlUtc = new Date(iso + "T00:00:00Z");
+      const delta = Math.round((dlUtc - todayUtc) / 86400000);
 
-    const dlUtc = new Date(iso + "T00:00:00Z");
-    const delta = Math.round((dlUtc - todayUtc) / 86400000);
+      calls.push({
+        title: scheme,
+        agency,
+        deadline: iso,
+        display: formatDisplay(iso),
+        status: delta <= 7 ? "closing_soon" : "open",
+        url,
+        sortGroup: 0
+      });
+      continue;
+    }
 
+    // Custom text deadline (e.g. "6 months prior to completion...")
     calls.push({
       title: scheme,
       agency,
-      deadline: iso,
-      display: formatDisplay(iso),
-      status: delta <= 7 ? "closing_soon" : "open",
+      deadline: "9999-12-30",
+      display: rawDl || "Not specified",
+      status: "unknown",
       url,
-      sortRolling: 0
+      sortGroup: 1
     });
   }
 
   calls.sort((a, b) => {
-    if (a.sortRolling !== b.sortRolling) return a.sortRolling - b.sortRolling;
-    if (a.sortRolling === 0) return a.deadline.localeCompare(b.deadline);
+    if (a.sortGroup !== b.sortGroup) return a.sortGroup - b.sortGroup;
+    if (a.sortGroup === 0) return a.deadline.localeCompare(b.deadline);
+    if (a.sortGroup === 1) return a.display.localeCompare(b.display);
     return a.title.toLowerCase().localeCompare(b.title.toLowerCase());
   });
 

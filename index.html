@@ -180,6 +180,13 @@ const AGENCY_ACRONYMS = new Set([
   "NCPOR","NIDM","OPCW","PDF"
 ]);
 
+const MONTHS = {
+  jan:1, january:1, feb:2, february:2, mar:3, march:3,
+  apr:4, april:4, may:5, jun:6, june:6, jul:7, july:7,
+  aug:8, august:8, sep:9, sept:9, september:9,
+  oct:10, october:10, nov:11, november:11, dec:12, december:12, deecmber:12
+};
+
 function escapeHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g, m => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -250,11 +257,46 @@ function isTrueRolling(raw) {
     "no deadline","open / rolling","-","–","—"
   ]);
   if (exact.has(s)) return true;
+  return s.length <= 35 && /\b(rolling|throughout\s+the\s+year|always\s+open|year[- ]round|no\s+deadline)\b/.test(s);
+}
 
-  if (s.length <= 35 && /\b(rolling|throughout\s+the\s+year|always\s+open|year[- ]round|no\s+deadline)\b/.test(s)) {
-    return true;
+function extractDateAnywhere(raw) {
+  const t = String(raw || "").replace(/(\d{1,2})(st|nd|rd|th)\b/gi, "$1");
+  const pad = n => String(n).padStart(2, "0");
+
+  let m = t.match(/(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+  if (m) {
+    const y = +m[1], mo = +m[2], d = +m[3];
+    if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) return `${y}-${pad(mo)}-${pad(d)}`;
   }
-  return false;
+
+  m = t.match(/(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/);
+  if (m) {
+    let d = +m[1], mo = +m[2];
+    const y = +m[3];
+    if (mo > 12) { d = +m[2]; mo = +m[1]; }
+    if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) return `${y}-${pad(mo)}-${pad(d)}`;
+  }
+
+  m = t.match(/(\d{1,2})\s+([A-Za-z]{3,9}),?\s+(\d{4})/);
+  if (m) {
+    const mo = MONTHS[m[2].toLowerCase()];
+    if (mo) return `${m[3]}-${pad(mo)}-${pad(+m[1])}`;
+  }
+
+  m = t.match(/([A-Za-z]{3,9})\s+(\d{1,2}),?\s+(\d{4})/);
+  if (m) {
+    const mo = MONTHS[m[1].toLowerCase()];
+    if (mo) return `${m[3]}-${pad(mo)}-${pad(+m[2])}`;
+  }
+
+  m = t.match(/(\d{1,2})-([A-Za-z]{3,9})-(\d{4})/);
+  if (m) {
+    const mo = MONTHS[m[2].toLowerCase()];
+    if (mo) return `${m[3]}-${pad(mo)}-${pad(+m[1])}`;
+  }
+
+  return null;
 }
 
 function formatDisplay(iso) {
@@ -273,6 +315,7 @@ function deadlineRank(dl) {
 function render(rows) {
   const todayIso = new Date().toISOString().slice(0, 10);
   const todayUtc = new Date(todayIso + "T00:00:00Z");
+  const curYear = +todayIso.slice(0, 4);
 
   const calls = [];
 
@@ -283,6 +326,9 @@ function render(rows) {
     const agency = String(row.Agency || row.Agnecy || "—").trim() || "—";
     const rawDl = String(row.Deadline || "").trim();
     const url = String(row.Link || row.URL || "").trim();
+
+    // Drop explicit expired markers
+    if (/expired|closed|inactive|completed/i.test(rawDl)) continue;
 
     let item;
 
@@ -297,10 +343,10 @@ function render(rows) {
         sortGroup: 2
       };
     } else {
-      const m = rawDl.match(/^(\d{4})-(\d{2})-(\d{2})/);
-      if (m) {
-        const iso = `${m[1]}-${m[2]}-${m[3]}`;
-        if (iso < todayIso) continue; // hide expired
+      const iso = extractDateAnywhere(rawDl);
+      if (iso) {
+        // Drop if before today
+        if (iso < todayIso) continue;
 
         const dlUtc = new Date(iso + "T00:00:00Z");
         const delta = Math.round((dlUtc - todayUtc) / 86400000);
@@ -315,7 +361,10 @@ function render(rows) {
           sortGroup: 0
         };
       } else {
-        // Conditional / custom deadline (e.g. "6 months prior to completion of ongoing Phase-1 Project")
+        // Drop if mentions a past year only
+        const years = rawDl.match(/\b(20\d{2})\b/g) || [];
+        if (years.some(y => +y < curYear)) continue;
+
         item = {
           title: scheme,
           agency,
@@ -361,9 +410,11 @@ function render(rows) {
     }
   }
 
-  // Recompute display/status for merged ISO dates
+  // Re-check expired after merge and recompute display
+  const finalCalls = [];
   for (const c of calls) {
     if (/^\d{4}-\d{2}-\d{2}$/.test(c.deadline)) {
+      if (c.deadline < todayIso) continue;
       c.display = formatDisplay(c.deadline);
       const dlUtc = new Date(c.deadline + "T00:00:00Z");
       const delta = Math.round((dlUtc - todayUtc) / 86400000);
@@ -378,9 +429,10 @@ function render(rows) {
       c.status = "unknown";
       c.sortGroup = 1;
     }
+    finalCalls.push(c);
   }
 
-  calls.sort((a, b) => {
+  finalCalls.sort((a, b) => {
     if (a.sortGroup !== b.sortGroup) return a.sortGroup - b.sortGroup;
     if (a.sortGroup === 0) return a.deadline.localeCompare(b.deadline);
     if (a.sortGroup === 1) return a.display.localeCompare(b.display);
@@ -388,12 +440,12 @@ function render(rows) {
   });
 
   const tbody = document.getElementById("rows");
-  if (!calls.length) {
+  if (!finalCalls.length) {
     tbody.innerHTML = '<tr><td colspan="5" class="empty">No active calls right now.</td></tr>';
     return;
   }
 
-  tbody.innerHTML = calls.map(c => {
+  tbody.innerHTML = finalCalls.map(c => {
     const linkHtml = c.url
       ? `<a class="apply" href="${escapeHtml(c.url)}" target="_blank" rel="noopener">Apply →</a>`
       : "—";

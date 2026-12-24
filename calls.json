@@ -1,212 +1,152 @@
 [
   {
-    "Scheme": "Cognitive Science Research Initiative Postdoctoral Fellowship (CSRI-PDF)",
+    "Scheme": "Call for Proposals - DFTM invites research proposals on Research Problems for DIA-CoEs",
+    "Agency": "DRDO",
+    "Deadline": "2026-12-30",
+    "Link": "https://www.drdo.gov.in/"
+  },
+  {
+    "Scheme": "CSRI-Post Doctoral Fellowship (CSRI-PDF)",
     "Agency": "DST",
-    "Deadline": "2026-12-31",
-    "Link": "https://www.dst.gov.in/offerings/initiative/details/csri-post-doctoral-fellowship-csri-pdf-UjNxIDNtQWa"
+    "Deadline": "2026-12-30",
+    "Link": "https://dst.gov.in/"
+  },
+  {
+    "Scheme": "RAMANUJAN FELLOWSHIP",
+    "Agency": "ANRF",
+    "Deadline": "2026-12-30",
+    "Link": "https://anrf.gov.in/"
   },
   {
     "Scheme": "Product Commercialization Program (PCP) Fund by Biotechnology Industry Research Assistance Council (BIRAC)",
     "Agency": "BIRAC",
     "Deadline": "2026-12-31",
-    "Link": "https://birac.nic.in/cfp_view.php?id=117&scheme_type=29"
+    "Link": "https://www.birac.nic.in/"
   },
   {
-    "Scheme": "RAMANUJAN FELLOWSHIP",
-    "Agency": "ANRF",
-    "Deadline": "2026-12-31",
-    "Link": "https://www.anrfonline.in/ANRF/Ramanujan_fellowship"
-  },
-  {
-    "Scheme": "Collaborative Research on India’s and Asia’s Future Prosperity: Viksit Bharat 2047 and Asia’s Quality Growth",
+    "Scheme": "Collaborative Research on India's and Asia's Future Prosperity: Viksit Bharat 2047 and Asia's Quality Growth",
     "Agency": "ICSSR & ADBI",
     "Deadline": "2027-01-11",
-    "Link": "https://icssr.org/node/727"
+    "Link": "https://icssr.org/"
   },
   {
-    "Scheme": "ICMR SMALL Extramural Grants (ANVESHAN Extramural Grants)",
+    "Scheme": "ICMR SMALL Extramural Grants (ANVESHAN Extramural Grants) - 2027",
     "Agency": "ICMR",
     "Deadline": "2027-01-20",
-    "Link": "https://www.icmr.gov.in/post/call-for-investigator-initiated-research-proposals-for-icmr-follow-on-small-extramural-grants-icmr-follow-on-anveshan-extramural-grants-2027-last-date-january-20-2027-5-00-pm-ist"
+    "Link": "https://www.icmr.gov.in/"
   },
   {
-    "Scheme": "Intermediate Extramural Grants (NISCHAYAK ANVESHAN Extramural Grants)",
+    "Scheme": "ICMR Follow-on SMALL Extramural Grants (Follow-on ANVESHAN Extramural Grants) - 2027",
     "Agency": "ICMR",
     "Deadline": "2027-01-20",
-    "Link": "https://www.icmr.gov.in/post/call-for-investigator-initiated-research-proposals-for-icmr-follow-on-intermediate-extramural-grants-icmr-follow-on-nischayak-anveshan-extramural-grants-2027-last-date-january-20-2027-5-00-pm-ist"
+    "Link": "https://www.icmr.gov.in/"
+  },
+  {
+    "Scheme": "Intermediate Extramural Grants (NISCHAYAK ANVESHAN Extramural Grants) - 2027",
+    "Agency": "ICMR",
+    "Deadline": "2027-01-20",
+    "Link": "https://www.icmr.gov.in/"
+  },
+  {
+    "Scheme": "Follow-on Intermediate Extramural Grants (Follow-on NISCHAYAK ANVESHAN Extramural Grants) - 2027",
+    "Agency": "ICMR",
+    "Deadline": "2027-01-20",
+    "Link": "https://www.icmr.gov.in/"
   },
   {
     "Scheme": "Postdoctoral Fellowships",
     "Agency": "EMBO",
-    "Deadline": "2027-01-22",
-    "Link": "https://www.embo.org/funding/fellowships-grants-and-career-support/postdoctoral-fellowships/"
+    "Deadline": "2027-01-21",
+    "Link": "https://www.embo.org/"
   },
   {
-    "Scheme": "Indo-Swiss Research Framework: Explore",
-    "Agency": "DST-SNSF",
-    "Deadline": "2027-02-26",
-    "Link": "https://www.dst.gov.in/static/uploads/2026/11/c3d52680b4b465685f3b30f82975b502.pdf"
+    "Scheme": "Indo-Swiss Research Framework",
+    "Agency": "DST",
+    "Deadline": "2027-02-25",
+    "Link": "https://www.snf.ch/"
+  },
+  {
+    "Scheme": "Indo-German Joint Call on Bioeconomy 2028",
+    "Agency": "DBT",
+    "Deadline": "2027-03-26",
+    "Link": "https://drive.google.com/file/d/1CDlxuC_wclHhiLybaf8f_NKXz_IVdkyq/view"
   },
   {
     "Scheme": "2+2 Scheme/Phase-2 Extension Grant",
     "Agency": "IGSTC",
-    "Deadline": "Rolling",
-    "Link": "https://www.igstc.org/home/extension_grant"
+    "Deadline": "6 months prior to completion of ongoing Phase-1 Project",
+    "Link": "https://www.igstc.org/"
   },
   {
-    "Scheme": "Abdul Kalam Technology Innovation National Fellowship",
-    "Agency": "DST",
+    "Scheme": "Financial Assistance to Professional Bodies and Seminar/Symposia",
+    "Agency": "ANRF",
     "Deadline": "Rolling",
-    "Link": "https://dst.gov.in/sites/default/files/Guidelines%20for%20Abdul%20KalamTechnology%20Innovation%20National%20Fellowship.pdf"
-  },
-  {
-    "Scheme": "Announcement for inviting Technologies / Innovation / Idea for support under ASEAN-India S&T Development Fund",
-    "Agency": "DST",
-    "Deadline": "Rolling",
-    "Link": "https://aistic.gov.in/ASEAN/aistdfInnovatPltm"
+    "Link": "https://anrf.gov.in/"
   },
   {
     "Scheme": "ANRF Impact Centres of Excellence (ACE)",
     "Agency": "ANRF",
     "Deadline": "Rolling",
-    "Link": "https://anrfonline.in/ANRF/ace_anrf"
+    "Link": "https://anrf.gov.in/"
   },
   {
-    "Scheme": "Call for applications for ASEAN-India Research Training Fellowships",
-    "Agency": "DST",
-    "Deadline": "Rolling",
-    "Link": "https://aistic.gov.in/ASEAN/aistdfFellowship"
-  },
-  {
-    "Scheme": "Call for proposal from Ministry of Steel",
-    "Agency": "CSIR",
-    "Deadline": "Rolling",
-    "Link": "https://www.csir.res.in/en/News/Call-for-proposals/Announcements/call-proposal-ministry-steel"
-  },
-  {
-    "Scheme": "Call for proposal under Innovation and STEM Demonstration",
-    "Agency": "DST",
-    "Deadline": "Rolling",
-    "Link": "https://dst.gov.in/sites/default/files/stem.pdf"
-  },
-  {
-    "Scheme": "Call for Proposals through collaboration between DRDO labs, academia, startups, and industries",
-    "Agency": "DRDO",
-    "Deadline": "Rolling",
-    "Link": "https://www.drdo.gov.in/drdo/adv-tech-center"
-  },
-  {
-    "Scheme": "Call for R&D proposals under ASEAN-India Science & Technology Cooperation program",
-    "Agency": "DST",
-    "Deadline": "Rolling",
-    "Link": "https://aistic.gov.in/ASEAN/aistdfCollaborative"
-  },
-  {
-    "Scheme": "Capacity Development Scheme",
-    "Agency": "MoSPI",
-    "Deadline": "Rolling",
-    "Link": "https://www.mospi.gov.in/research-proposals"
-  },
-  {
-    "Scheme": "DST DFG joint call on International Research Training Groups (IRTG)",
-    "Agency": "DST",
-    "Deadline": "Rolling",
-    "Link": "https://dst.gov.in/sites/default/files/DST-DFG-IRTG-Announcement-2022%20%281%29-converted.pdf"
-  },
-  {
-    "Scheme": "Faculty Industry Engagement Support Scheme",
-    "Agency": "BILINK",
-    "Deadline": "Rolling",
-    "Link": "https://bitmesra.ac.in/UploadedDocuments/adminrie/files/BILINK-BIT%20Industry%20Linkage%20Pro.pdf"
-  },
-  {
-    "Scheme": "Indo-German Funding Opportunity for Joint Research Projects in the field of Social Science Research",
-    "Agency": "ICSSR",
-    "Deadline": "Rolling",
-    "Link": "https://icssr.org/indo-german-funding-opportunity-joint-research-projects"
-  },
-  {
-    "Scheme": "Indo-German Joint Research Projects in Social Sciences and Humanities",
-    "Agency": "ICSSR-DFG",
-    "Deadline": "Rolling",
-    "Link": "https://icssr.org/call-proposals-indo-german-funding-opportunity-joint-research-projects-field-social-science"
-  },
-  {
-    "Scheme": "Industry–Academia R&D Collaboration in Advanced Graphite Materials & Thermal Management",
-    "Agency": "NeoGraf",
-    "Deadline": "Rolling",
-    "Link": "https://www.neograf.com/"
-  },
-  {
-    "Scheme": "International Travel Scheme (ITS)",
-    "Agency": "ANRF",
-    "Deadline": "Rolling",
-    "Link": "https://anrfonline.in/ANRF/its#:~:text=International%20Travel%20Support%20(ITS)%20Scheme,workshop%20etc.)%20held%20abroad."
-  },
-  {
-    "Scheme": "Open call for Indo-German Bilateral Workshops",
-    "Agency": "IGSTC",
-    "Deadline": "Rolling",
-    "Link": "https://www.igstc.org/home/open_call"
-  },
-  {
-    "Scheme": "R&D scheme and under the SRTMI scheme",
-    "Agency": "Ministry of Steel",
-    "Deadline": "Rolling",
-    "Link": "https://bitmesra.ac.in/UploadedDocuments/adminrie/files/BIT_Mesra_strmi.pdf"
-  },
-  {
-    "Scheme": "Research & Development Scheme",
-    "Agency": "Ministry of Steel",
-    "Deadline": "Rolling",
-    "Link": "https://steel.gov.in/sites/default/files/2025-05/Scheme%20Guidelines%20%28Annexure-1%29%20Revised%20-%20May%202025.pdf"
-  },
-  {
-    "Scheme": "Research projects",
-    "Agency": "NBHM",
-    "Deadline": "Rolling",
-    "Link": "https://nbhm.dae.gov.in/research.html"
-  },
-  {
-    "Scheme": "Scientific Exchange Grants",
+    "Scheme": "Scientific Exchange Grants to facilitate collaborations and enhance research capabilities in Life Sciences",
     "Agency": "EMBO",
     "Deadline": "Rolling",
-    "Link": "https://www.embo.org/funding/fellowships-grants-and-career-support/scientific-exchange-grants/"
-  },
-  {
-    "Scheme": "Seminar/Symposia",
-    "Agency": "ANRF",
-    "Deadline": "Rolling",
-    "Link": "https://www.anrfonline.in/ANRF/seminar_symposia"
-  },
-  {
-    "Scheme": "SERB Research Scientist Scheme",
-    "Agency": "DST",
-    "Deadline": "Rolling",
-    "Link": "https://dst.gov.in/sites/default/files/SRS-Scheme_0.pdf"
-  },
-  {
-    "Scheme": "SMALL IMMEDIATE NEED GRANTS",
-    "Agency": "IGSTC",
-    "Deadline": "Rolling",
-    "Link": "https://www.igstc.org/home/sing"
-  },
-  {
-    "Scheme": "Symposiums and Conferences",
-    "Agency": "BRNS",
-    "Deadline": "Rolling",
-    "Link": "https://brns.res.in/brns_sym.php"
-  },
-  {
-    "Scheme": "Translational Biotechnology Research Networks",
-    "Agency": "DBT",
-    "Deadline": "Rolling",
-    "Link": "https://www.dbtepromis.nic.in/Documents/attach/20260907174013_News_Announcement.pdf"
+    "Link": "https://www.embo.org/"
   },
   {
     "Scheme": "Visiting professorship",
     "Agency": "NBHM",
     "Deadline": "Rolling",
-    "Link": "https://nbhm.dae.gov.in/visitingprof.html"
+    "Link": "https://www.nbhm.dae.gov.in/"
+  },
+  {
+    "Scheme": "Research projects",
+    "Agency": "NBHM",
+    "Deadline": "Rolling",
+    "Link": "https://www.nbhm.dae.gov.in/"
+  },
+  {
+    "Scheme": "Symposiums and Conferences",
+    "Agency": "BRNS",
+    "Deadline": "Rolling",
+    "Link": "https://www.barc.gov.in/"
+  },
+  {
+    "Scheme": "Small Immediate Need Grants (SING)",
+    "Agency": "IGSTC",
+    "Deadline": "Rolling",
+    "Link": "https://www.igstc.org/"
+  },
+  {
+    "Scheme": "Indo-German Funding Opportunity for Joint Research Projects in the field of Social Science Research",
+    "Agency": "ICSSR",
+    "Deadline": "Rolling",
+    "Link": "https://icssr.org/"
+  },
+  {
+    "Scheme": "International Travel Scheme (ITS)",
+    "Agency": "ANRF",
+    "Deadline": "Rolling",
+    "Link": "https://anrf.gov.in/"
+  },
+  {
+    "Scheme": "DST DFG joint call on International Research Training Groups (IRTG)",
+    "Agency": "DST",
+    "Deadline": "Rolling",
+    "Link": "https://dst.gov.in/"
+  },
+  {
+    "Scheme": "Open call for Indo-German Bilateral Workshops",
+    "Agency": "IGSTC",
+    "Deadline": "Rolling",
+    "Link": "https://www.igstc.org/"
+  },
+  {
+    "Scheme": "Call for proposal from Ministry of Steel",
+    "Agency": "CSIR",
+    "Deadline": "Rolling",
+    "Link": "https://www.csir.res.in/"
   }
 ]

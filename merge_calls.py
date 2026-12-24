@@ -22,7 +22,10 @@ MANUAL_CALLS = [
     },
 ]
 
-EXPIRED_RE = re.compile(r"(link\s*expired|\bexpired\b|\bclosed\b|\binactive\b)", re.I)
+EXPIRED_RE = re.compile(
+    r"(link\s*expired|\bexpired\b|\bclosed\b|\binactive\b|\bcompleted\b)",
+    re.I,
+)
 
 STOP_WORDS = {
     "call", "for", "proposal", "proposals", "research", "scheme", "programme",
@@ -35,6 +38,14 @@ AGENCY_ACRONYMS = {
     "EMBO", "IGSTC", "NBHM", "BRNS", "MSPI", "MOSPI", "MEITY", "MNRE",
     "ADBI", "SNSF", "CEFIPRA", "UGC", "AICTE", "ISRO", "MHA", "MOES",
     "NCPOR", "NIDM", "OPCW", "PDF",
+}
+
+MONTHS = {
+    "jan": 1, "january": 1, "feb": 2, "february": 2, "mar": 3, "march": 3,
+    "apr": 4, "april": 4, "may": 5, "jun": 6, "june": 6, "jul": 7, "july": 7,
+    "aug": 8, "august": 8, "sep": 9, "sept": 9, "september": 9,
+    "oct": 10, "october": 10, "nov": 11, "november": 11, "dec": 12, "december": 12,
+    "deecmber": 12,
 }
 
 
@@ -85,10 +96,6 @@ def clean_title(raw):
 
 
 def is_true_rolling(s):
-    """
-    Only return True for genuine rolling/open-ended deadlines,
-    not sentences that merely contain the word 'ongoing' or 'phase-1'.
-    """
     low = clean(s).lower()
     if low in {
         "rolling", "rolling call", "rolling basis",
@@ -98,7 +105,6 @@ def is_true_rolling(s):
     }:
         return True
 
-    # Short deadline cell like "Rolling (Open)"
     if len(low) <= 35 and re.search(
         r"\b(rolling|throughout\s+the\s+year|always\s+open|year[- ]round|no\s+deadline)\b",
         low
@@ -108,14 +114,77 @@ def is_true_rolling(s):
     return False
 
 
+def extract_date_anywhere(s):
+    """
+    Find any calendar date inside a string and return ISO YYYY-MM-DD or None.
+    """
+    t = clean(s)
+    if not t:
+        return None
+
+    t = re.sub(r"(\d{1,2})(st|nd|rd|th)\b", r"\1", t, flags=re.I)
+
+    # Google Sheets Date(YYYY, M, D)
+    m = re.search(r"Date\((\d{4}),\s*(\d{1,2}),\s*(\d{1,2})\)", t)
+    if m:
+        try:
+            return date(int(m.group(1)), int(m.group(2)) + 1, int(m.group(3))).isoformat()
+        except Exception:
+            pass
+
+    # ISO YYYY-MM-DD
+    m = re.search(r"(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})", t)
+    if m:
+        try:
+            return date(int(m.group(1)), int(m.group(2)), int(m.group(3))).isoformat()
+        except Exception:
+            pass
+
+    # DD-MM-YYYY or DD/MM/YYYY
+    m = re.search(r"(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})", t)
+    if m:
+        d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        if mo > 12:
+            d, mo = mo, d
+        try:
+            return date(y, mo, d).isoformat()
+        except Exception:
+            pass
+
+    # 30 Dec 2026 / 30th December 2026
+    m = re.search(r"(\d{1,2})\s+([A-Za-z]{3,9}),?\s+(\d{4})", t)
+    if m:
+        mo = MONTHS.get(m.group(2).lower())
+        if mo:
+            try:
+                return date(int(m.group(3)), mo, int(m.group(1))).isoformat()
+            except Exception:
+                pass
+
+    # Dec 30, 2026 / December 30 2026
+    m = re.search(r"([A-Za-z]{3,9})\s+(\d{1,2}),?\s+(\d{4})", t)
+    if m:
+        mo = MONTHS.get(m.group(1).lower())
+        if mo:
+            try:
+                return date(int(m.group(3)), mo, int(m.group(2))).isoformat()
+            except Exception:
+                pass
+
+    # DD-Mon-YYYY like 30-Dec-2026
+    m = re.search(r"(\d{1,2})-([A-Za-z]{3,9})-(\d{4})", t)
+    if m:
+        mo = MONTHS.get(m.group(2).lower())
+        if mo:
+            try:
+                return date(int(m.group(3)), mo, int(m.group(1))).isoformat()
+            except Exception:
+                pass
+
+    return None
+
+
 def parse_deadline(raw):
-    """
-    Returns:
-      ("rolling", None)          for true rolling calls
-      ("date", "YYYY-MM-DD")     for valid dates
-      ("text", original_text)    for conditional / not-specified deadlines
-      (None, None)               for empty or expired markers
-    """
     s = clean(raw)
     if not s:
         return None, None
@@ -126,53 +195,23 @@ def parse_deadline(raw):
     if is_true_rolling(s):
         return "rolling", None
 
-    s2 = re.sub(
-        r"^(deadline|last\s*date|closing\s*date|due\s*date|closing|apply\s*by)\s*[:\-]?\s*",
-        "", s, flags=re.I
-    ).strip()
-    s2 = re.sub(r"(\d{1,2})(st|nd|rd|th)\b", r"\1", s2, flags=re.I)
-    s2 = re.sub(r"(\d{1,2})-([A-Za-z]{3,9})-(\d{4})", r"\1 \2 \3", s2)
-
-    # Google Sheets Date(YYYY, M, D)
-    m = re.search(r"Date\((\d{4}),\s*(\d{1,2}),\s*(\d{1,2})\)", s2)
-    if m:
+    iso = extract_date_anywhere(s)
+    if iso:
         try:
-            return "date", date(int(m.group(1)), int(m.group(2)) + 1, int(m.group(3))).isoformat()
+            if date.fromisoformat(iso) < date.today():
+                return None, None  # past date -> drop completely
         except Exception:
-            pass
+            return None, None
+        return "date", iso
 
-    # ISO YYYY-MM-DD
-    m = re.search(r"(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})", s2)
-    if m:
-        try:
-            return "date", date(int(m.group(1)), int(m.group(2)), int(m.group(3))).isoformat()
-        except Exception:
-            pass
+    # If no exact date, drop anything containing an obviously past year
+    cur_year = date.today().year
+    for y in re.findall(r"\b(20\d{2})\b", s):
+        yi = int(y)
+        if yi < cur_year:
+            return None, None
 
-    # DD-MM-YYYY or DD/MM/YYYY
-    m = re.search(r"(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})", s2)
-    if m:
-        d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
-        if mo > 12:
-            d, mo = mo, d
-        try:
-            return "date", date(y, mo, d).isoformat()
-        except Exception:
-            pass
-
-    # 26 Mar 2027 / 26 March 2027 / Mar 26, 2027 / March 26, 2027
-    for fmt in (
-        "%d %b %Y", "%d %B %Y",
-        "%d %b, %Y", "%d %B, %Y",
-        "%b %d, %Y", "%B %d, %Y",
-        "%b %d %Y", "%B %d %Y",
-    ):
-        try:
-            return "date", datetime.strptime(s2, fmt).date().isoformat()
-        except Exception:
-            pass
-
-    # Keep conditional / custom deadline text intact
+    # Keep conditional / custom deadlines only if no past date
     return "text", s
 
 
@@ -193,11 +232,6 @@ def normalize_record(row):
     if kind == "rolling":
         deadline_val = "Rolling"
     elif kind == "date":
-        try:
-            if date.fromisoformat(val) < date.today():
-                return None
-        except Exception:
-            return None
         deadline_val = val
     elif kind == "text":
         deadline_val = val
@@ -279,10 +313,10 @@ def normalize_agency_code(agency, scheme="", link=""):
 
 def deadline_rank(dl):
     if re.match(r"^\d{4}-\d{2}-\d{2}$", dl):
-        return 2  # actual date is most specific
+        return 2
     if dl.lower() != "rolling":
-        return 1  # conditional / custom text
-    return 0      # plain Rolling
+        return 1
+    return 0
 
 
 def dedupe(records):
@@ -309,7 +343,6 @@ def dedupe(records):
             elif r["Link"] and len(r["Link"]) > len(old["Link"]) and "http" in r["Link"]:
                 old["Link"] = r["Link"]
 
-            # Prefer exact date > conditional text > plain Rolling
             ro = deadline_rank(old["Deadline"])
             rn = deadline_rank(r["Deadline"])
             if rn > ro:
@@ -343,7 +376,7 @@ def main():
             data = get_json(url)
             kept = [normalize_record(r) for r in data]
             kept = [r for r in kept if r]
-            print(f"{name}: {len(kept)} calls")
+            print(f"{name}: {len(kept)} valid calls")
             rows.extend(kept)
         except Exception as e:
             print(f"{name} failed: {e}")
@@ -364,7 +397,7 @@ def main():
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(merged, f, indent=2, ensure_ascii=False)
 
-    print(f"Wrote {len(merged)} unique calls to {OUT}")
+    print(f"Wrote {len(merged)} unique active calls to {OUT}")
 
 
 if __name__ == "__main__":

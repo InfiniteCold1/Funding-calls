@@ -9,12 +9,23 @@ SOURCE_B = "https://infinitecold1.github.io/Research-funding-alerts/calls.json"
 OUT = "calls.json"
 
 UA = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+    "Cache-Control": "no-cache",
 }
+
+# Guaranteed entries so key calls never disappear if a source is temporarily stale
+MANUAL_CALLS = [
+    {
+        "Scheme": "Indo-German Joint Call on Bioeconomy 2028",
+        "Agency": "DBT",
+        "Deadline": "2027-03-26",
+        "Link": "https://drive.google.com/file/d/1CDlxuC_wclHhiLybaf8f_NKXz_IVdkyq/view",
+    },
+]
 
 ROLLING_RE = re.compile(
     r"(rolling|throughout|year[- ]round|always\s+open|open\s*/\s*rolling|"
-    r"available\s+anytime|not\s+specified|ongoing|continuous)",
+    r"available\s+anytime|not\s+specified|ongoing|continuous|phase[- ]?1)",
     re.I,
 )
 EXPIRED_RE = re.compile(r"(link\s*expired|\bexpired\b|\bclosed\b|\binactive\b)", re.I)
@@ -22,12 +33,22 @@ EXPIRED_RE = re.compile(r"(link\s*expired|\bexpired\b|\bclosed\b|\binactive\b)",
 STOP_WORDS = {
     "call", "for", "proposal", "proposals", "research", "scheme", "programme",
     "program", "under", "the", "of", "and", "in", "to", "on", "a", "an", "by",
-    "with", "from", "at", "2025", "2026", "2027", "2028"
+    "with", "from", "at", "2024", "2025", "2026", "2027", "2028", "2029",
+}
+
+# Generic agency acronyms should NOT be used alone as duplicate proof
+AGENCY_ACRONYMS = {
+    "DST", "DBT", "ICMR", "ICSSR", "ANRF", "BIRAC", "DRDO", "CSIR",
+    "EMBO", "IGSTC", "NBHM", "BRNS", "MSPI", "MOSPI", "MEITY", "MNRE",
+    "ADBI", "SNSF", "CEFIPRA", "UGC", "AICTE", "ISRO", "MHA", "MOES",
+    "NCPOR", "NIDM", "OPCW", "PDF",
 }
 
 
 def get_json(url):
-    req = urllib.request.Request(url, headers=UA)
+    sep = "&" if "?" in url else "?"
+    full_url = f"{url}{sep}t={int(datetime.now().timestamp())}"
+    req = urllib.request.Request(full_url, headers=UA)
     with urllib.request.urlopen(req, timeout=45) as r:
         raw = r.read().decode("utf-8-sig", errors="ignore")
     data = json.loads(raw)
@@ -42,18 +63,47 @@ def norm(s):
     return re.sub(r"[^a-z0-9]+", " ", clean(s).lower()).strip()
 
 
+def balance_brackets(s):
+    out = []
+    depth = 0
+    for ch in s:
+        if ch == "(":
+            depth += 1
+            out.append(ch)
+        elif ch == ")":
+            if depth > 0:
+                depth -= 1
+                out.append(ch)
+        else:
+            out.append(ch)
+    if depth > 0:
+        out.append(")" * depth)
+    return "".join(out)
+
+
+def clean_title(raw):
+    t = clean(raw)
+    t = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", t)
+    t = t.replace("**", "").replace("__", "").replace("`", "")
+    t = re.sub(r"\s*(Active|Expired|Apply Now|View Official.*)$", "", t, flags=re.I)
+    t = t.strip(" -|•>.")
+    t = balance_brackets(t)
+    return clean(t)
+
+
 def parse_deadline(raw):
     """
     Returns:
       ("rolling", None)
       ("date", "YYYY-MM-DD")
+      ("text", original_deadline_text)
       (None, None)
     """
     s = clean(raw)
     if not s:
         return None, None
-    low = s.lower()
 
+    low = s.lower()
     if low in {"–", "-", "—", "n/a", "na"}:
         return "rolling", None
     if ROLLING_RE.search(s):
@@ -95,7 +145,7 @@ def parse_deadline(raw):
         except Exception:
             pass
 
-    # "26 Mar 2027" / "26 March 2027" / "Mar 26, 2027"
+    # 26 Mar 2027 / 26 March 2027 / Mar 26, 2027 / March 26, 2027
     for fmt in (
         "%d %b %Y", "%d %B %Y",
         "%d %b, %Y", "%d %B, %Y",
@@ -107,14 +157,14 @@ def parse_deadline(raw):
         except Exception:
             pass
 
-    return None, None
+    return "text", s
 
 
 def normalize_record(row):
     if not isinstance(row, dict):
         return None
 
-    scheme = clean(row.get("Scheme") or row.get("Title") or "")
+    scheme = clean_title(row.get("Scheme") or row.get("Title") or "")
     agency = clean(row.get("Agency") or row.get("Agnecy") or "—") or "—"
     raw_dl = clean(row.get("Deadline") or row.get("LastDate") or "")
     link = clean(row.get("Link") or row.get("URL") or "")
@@ -122,17 +172,19 @@ def normalize_record(row):
     if not scheme:
         return None
 
-    kind, iso = parse_deadline(raw_dl)
+    kind, val = parse_deadline(raw_dl)
 
     if kind == "rolling":
         deadline_val = "Rolling"
     elif kind == "date":
         try:
-            if date.fromisoformat(iso) < date.today():
+            if date.fromisoformat(val) < date.today():
                 return None
         except Exception:
             return None
-        deadline_val = iso
+        deadline_val = val
+    elif kind == "text":
+        deadline_val = val
     else:
         return None
 
@@ -151,32 +203,73 @@ def core_title(title):
     return " ".join(words).strip()
 
 
-def acronyms(title):
-    return {m.group(1).upper() for m in re.finditer(r"\(([A-Za-z0-9&/-]{2,12})\)", str(title))}
+def scheme_acronyms(title):
+    found = set()
+    for m in re.finditer(r"\(([A-Za-z0-9&/._-]{2,18})\)", str(title)):
+        token = m.group(1).upper()
+        if token not in AGENCY_ACRONYMS and len(token) >= 3:
+            found.add(token)
+    return found
 
 
 def is_duplicate(a, b):
     t1, t2 = core_title(a["Scheme"]), core_title(b["Scheme"])
+
     if t1 and t2:
         if t1 == t2:
             return True
+
+        # Containment (e.g. "Scientific Exchange Grants" inside longer title)
         if len(t1) >= 12 and len(t2) >= 12 and (t1 in t2 or t2 in t1):
             return True
-        if difflib.SequenceMatcher(None, t1, t2).ratio() >= 0.84:
-            return True
-        if acronyms(a["Scheme"]) & acronyms(b["Scheme"]):
+
+        # High fuzzy similarity
+        ratio = difflib.SequenceMatcher(None, t1, t2).ratio()
+        if ratio >= 0.82:
             return True
 
-    l1, l2 = a.get("Link", "").lower(), b.get("Link", "").lower()
+    # Shared specific scheme acronym (e.g. CSRI-PDF, SING, ACE, IRTG, PCP)
+    a1, a2 = scheme_acronyms(a["Scheme"]), scheme_acronyms(b["Scheme"])
+    if a1 & a2:
+        return True
+
+    # Same deep link
+    l1, l2 = a.get("Link", "").lower().strip(), b.get("Link", "").lower().strip()
     if l1 and l2 and len(l1) > 30 and l1 == l2:
         return True
 
+    # Same agency + strong token overlap
     if norm(a["Agency"]) == norm(b["Agency"]) and t1 and t2:
-        s1, s2 = set(t1.split()), set(t2.split())
-        if s1 and s2 and len(s1 & s2) / min(len(s1), len(s2)) >= 0.75:
-            return True
+        s1 = set(t1.split())
+        s2 = set(t2.split())
+        if s1 and s2:
+            overlap = len(s1 & s2) / min(len(s1), len(s2))
+            if overlap >= 0.72:
+                return True
 
     return False
+
+
+def normalize_agency_code(agency, scheme="", link=""):
+    blob = f"{agency} {scheme} {link}".lower()
+    if ("icssr" in blob or "social science" in blob) and ("adbi" in blob or "asian development bank" in blob):
+        return "ICSSR & ADBI"
+    if ("icssr" in blob or "social science" in blob) and ("dfg" in blob or "german research" in blob):
+        return "ICSSR-DFG"
+    if ("dst" in blob or "science" in blob) and ("snsf" in blob or "swiss" in blob):
+        return "DST-SNSF"
+    for key, val in [
+        ("birac", "BIRAC"), ("icmr", "ICMR"), ("icssr", "ICSSR"),
+        ("anrf", "ANRF"), ("igstc", "IGSTC"), ("embo", "EMBO"),
+        ("drdo", "DRDO"), ("nbhm", "NBHM"), ("brns", "BRNS"),
+        ("dbt", "DBT"), ("dst", "DST"), ("csir", "CSIR"),
+        ("indiaai", "IndiaAI"), ("moes", "MoES"), ("ncpor", "NCPOR"),
+        ("meity", "MeitY"), ("mnre", "MNRE"), ("cefipra", "CEFIPRA"),
+        ("ugc", "UGC"), ("steel", "Ministry of Steel"),
+    ]:
+        if key in blob:
+            return val
+    return clean(agency) or "—"
 
 
 def dedupe(records):
@@ -192,20 +285,38 @@ def dedupe(records):
             result.append(r)
         else:
             old = result[match_idx]
-            if old["Agency"] == "—" and r["Agency"] != "—":
+
+            # Prefer stronger agency code
+            if old["Agency"] in ("—", "") and r["Agency"] not in ("—", ""):
                 old["Agency"] = r["Agency"]
+            elif len(r["Agency"]) < len(old["Agency"]) and r["Agency"] != "—":
+                old["Agency"] = r["Agency"]
+
+            # Prefer specific link over empty/generic
             if not old["Link"] and r["Link"]:
                 old["Link"] = r["Link"]
-            if old["Deadline"] == "Rolling" and r["Deadline"] != "Rolling":
+            elif r["Link"] and len(r["Link"]) > len(old["Link"]) and "http" in r["Link"]:
+                old["Link"] = r["Link"]
+
+            # Prefer active ISO date over Rolling/text
+            old_is_iso = bool(re.match(r"^\d{4}-\d{2}-\d{2}$", old["Deadline"]))
+            new_is_iso = bool(re.match(r"^\d{4}-\d{2}-\d{2}$", r["Deadline"]))
+            if not old_is_iso and new_is_iso:
                 old["Deadline"] = r["Deadline"]
-            elif r["Deadline"] != "Rolling" and old["Deadline"] != "Rolling" and r["Deadline"] < old["Deadline"]:
+            elif old_is_iso and new_is_iso and r["Deadline"] < old["Deadline"]:
                 old["Deadline"] = r["Deadline"]
+
+            # Prefer cleaner shorter title if still descriptive
             if 12 <= len(r["Scheme"]) < len(old["Scheme"]):
                 old["Scheme"] = r["Scheme"]
 
     def sort_key(x):
-        is_rolling = 1 if x["Deadline"] == "Rolling" else 0
-        return (is_rolling, x["Deadline"] if not is_rolling else "", x["Scheme"].lower())
+        dl = x["Deadline"]
+        if re.match(r"^\d{4}-\d{2}-\d{2}$", dl):
+            return (0, dl, x["Scheme"].lower())
+        if dl.lower() == "rolling":
+            return (2, "", x["Scheme"].lower())
+        return (1, dl.lower(), x["Scheme"].lower())
 
     result.sort(key=sort_key)
     return result
@@ -214,26 +325,39 @@ def dedupe(records):
 def main():
     rows = []
 
-    for name, url in [("Active-call-for-proposals", SOURCE_A), ("Research-funding-alerts", SOURCE_B)]:
+    for name, url in [
+        ("Active-call-for-proposals", SOURCE_A),
+        ("Research-funding-alerts", SOURCE_B),
+    ]:
         try:
             data = get_json(url)
             kept = [normalize_record(r) for r in data]
             kept = [r for r in kept if r]
-            print(f"{name}: {len(kept)} active/rolling calls")
+            print(f"{name}: {len(kept)} calls")
             rows.extend(kept)
         except Exception as e:
             print(f"{name} failed: {e}")
+
+    # Guarantee manual entries
+    for manual in MANUAL_CALLS:
+        rows.append(manual)
 
     if not rows:
         print("No data fetched; keeping existing calls.json unchanged")
         return
 
+    # Normalize agency codes before dedupe
+    for r in rows:
+        r["Agency"] = normalize_agency_code(r["Agency"], r["Scheme"], r["Link"])
+
+    # Run dedupe twice to ensure transitive merges are clean
     merged = dedupe(rows)
+    merged = dedupe(merged)
 
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(merged, f, indent=2, ensure_ascii=False)
 
-    print(f"Wrote {len(merged)} deduplicated calls to {OUT}")
+    print(f"Wrote {len(merged)} unique calls to {OUT}")
 
 
 if __name__ == "__main__":

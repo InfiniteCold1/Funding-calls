@@ -167,6 +167,19 @@
   </div>
 
 <script>
+const STOP_WORDS = new Set([
+  "call","for","proposal","proposals","research","scheme","programme",
+  "program","under","the","of","and","in","to","on","a","an","by",
+  "with","from","at","2024","2025","2026","2027","2028","2029"
+]);
+
+const AGENCY_ACRONYMS = new Set([
+  "DST","DBT","ICMR","ICSSR","ANRF","BIRAC","DRDO","CSIR",
+  "EMBO","IGSTC","NBHM","BRNS","MSPI","MOSPI","MEITY","MNRE",
+  "ADBI","SNSF","CEFIPRA","UGC","AICTE","ISRO","MHA","MOES",
+  "NCPOR","NIDM","OPCW","PDF"
+]);
+
 function escapeHtml(s) {
   return String(s ?? "").replace(/[&<>"']/g, m => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -175,6 +188,57 @@ function escapeHtml(s) {
 
 function norm(s) {
   return String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function coreTitle(s) {
+  return norm(s)
+    .replace(/\([^)]*\)/g, " ")
+    .split(" ")
+    .filter(w => w && !STOP_WORDS.has(w))
+    .join(" ")
+    .trim();
+}
+
+function schemeAcronyms(s) {
+  const out = new Set();
+  const re = /\(([A-Za-z0-9&/._-]{2,18})\)/g;
+  let m;
+  while ((m = re.exec(String(s || ""))) !== null) {
+    const t = m[1].toUpperCase();
+    if (t.length >= 3 && !AGENCY_ACRONYMS.has(t)) out.add(t);
+  }
+  return out;
+}
+
+function similarText(a, b) {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  if (a.length >= 12 && b.length >= 12 && (a.includes(b) || b.includes(a))) return true;
+
+  const sa = new Set(a.split(" "));
+  const sb = new Set(b.split(" "));
+  const inter = [...sa].filter(x => sb.has(x)).length;
+  const minLen = Math.min(sa.size, sb.size);
+  return minLen > 0 && (inter / minLen) >= 0.72;
+}
+
+function isDuplicate(a, b) {
+  const t1 = coreTitle(a.title);
+  const t2 = coreTitle(b.title);
+  if (similarText(t1, t2)) return true;
+
+  const a1 = schemeAcronyms(a.title);
+  const a2 = schemeAcronyms(b.title);
+  for (const x of a1) {
+    if (a2.has(x)) return true;
+  }
+
+  const l1 = (a.url || "").toLowerCase().trim();
+  const l2 = (b.url || "").toLowerCase().trim();
+  if (l1 && l2 && l1.length > 30 && l1 === l2) return true;
+
+  if (norm(a.agency) === norm(b.agency) && similarText(t1, t2)) return true;
+  return false;
 }
 
 function formatDisplay(iso) {
@@ -188,7 +252,6 @@ function render(rows) {
   const todayIso = new Date().toISOString().slice(0, 10);
   const todayUtc = new Date(todayIso + "T00:00:00Z");
 
-  const seen = new Set();
   const calls = [];
 
   for (const row of rows) {
@@ -199,13 +262,10 @@ function render(rows) {
     const rawDl = String(row.Deadline || "").trim();
     const url = String(row.Link || row.URL || "").trim();
 
-    const key = norm(scheme).slice(0, 80) + "|" + norm(agency);
-    if (seen.has(key)) continue;
-    seen.add(key);
+    let item;
 
-    // Rolling
     if (/^rolling$/i.test(rawDl) || /rolling|throughout|ongoing|always open/i.test(rawDl)) {
-      calls.push({
+      item = {
         title: scheme,
         agency,
         deadline: "9999-12-31",
@@ -213,41 +273,74 @@ function render(rows) {
         status: "rolling",
         url,
         sortGroup: 2
-      });
-      continue;
+      };
+    } else {
+      const m = rawDl.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) {
+        const iso = `${m[1]}-${m[2]}-${m[3]}`;
+        if (iso < todayIso) continue; // hide expired
+
+        const dlUtc = new Date(iso + "T00:00:00Z");
+        const delta = Math.round((dlUtc - todayUtc) / 86400000);
+
+        item = {
+          title: scheme,
+          agency,
+          deadline: iso,
+          display: formatDisplay(iso),
+          status: delta <= 7 ? "closing_soon" : "open",
+          url,
+          sortGroup: 0
+        };
+      } else {
+        item = {
+          title: scheme,
+          agency,
+          deadline: "9999-12-30",
+          display: rawDl || "Not specified",
+          status: "unknown",
+          url,
+          sortGroup: 1
+        };
+      }
     }
 
-    // ISO date
-    const m = rawDl.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (m) {
-      const iso = `${m[1]}-${m[2]}-${m[3]}`;
-      if (iso < todayIso) continue; // hide expired
+    // Client-side deduplication against already collected items
+    let dupIdx = -1;
+    for (let i = 0; i < calls.length; i++) {
+      if (isDuplicate(calls[i], item)) {
+        dupIdx = i;
+        break;
+      }
+    }
 
-      const dlUtc = new Date(iso + "T00:00:00Z");
+    if (dupIdx === -1) {
+      calls.push(item);
+    } else {
+      const old = calls[dupIdx];
+      if (old.agency === "—" && item.agency !== "—") old.agency = item.agency;
+      if (!old.url && item.url) old.url = item.url;
+
+      const oldIso = /^\d{4}-\d{2}-\d{2}$/.test(old.deadline);
+      const newIso = /^\d{4}-\d{2}-\d{2}$/.test(item.deadline);
+      if (!oldIso && newIso) old.deadline = item.deadline;
+      if (oldIso && newIso && item.deadline < old.deadline) old.deadline = item.deadline;
+
+      if (item.title.length >= 12 && item.title.length < old.title.length) {
+        old.title = item.title;
+      }
+    }
+  }
+
+  // Recalculate status/display after merges
+  for (const c of calls) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(c.deadline)) {
+      c.display = formatDisplay(c.deadline);
+      const dlUtc = new Date(c.deadline + "T00:00:00Z");
       const delta = Math.round((dlUtc - todayUtc) / 86400000);
-
-      calls.push({
-        title: scheme,
-        agency,
-        deadline: iso,
-        display: formatDisplay(iso),
-        status: delta <= 7 ? "closing_soon" : "open",
-        url,
-        sortGroup: 0
-      });
-      continue;
+      c.status = delta <= 7 ? "closing_soon" : "open";
+      c.sortGroup = 0;
     }
-
-    // Custom text deadline (e.g. "6 months prior to completion...")
-    calls.push({
-      title: scheme,
-      agency,
-      deadline: "9999-12-30",
-      display: rawDl || "Not specified",
-      status: "unknown",
-      url,
-      sortGroup: 1
-    });
   }
 
   calls.sort((a, b) => {
